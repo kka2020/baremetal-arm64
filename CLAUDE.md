@@ -63,6 +63,8 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
       path in `docs/SETUP.md` are written. Built and checked on the Mac. **Windows build postponed**
       (Kavin's choice, Nov 2026), so Stage 0 isn't finished. See `docs/PLAN.md`.
 - [ ] **Now:** smoke test. Kavin writes the four starter files himself (`docs/SETUP.md`, step 5).
+      Done and committed: `start.S`, `linker.ld` (both reviewed and test-linked). Next: `main.c`
+      (UART output), then the `Makefile`.
 - [ ] Stage 1: UART driver.
 - [ ] Stage 2: exceptions, the GIC, the timer and an interrupt-driven UART.
 - [ ] Stage 3 (stretch goal): virtio-rng driver.
