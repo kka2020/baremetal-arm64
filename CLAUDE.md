@@ -59,7 +59,7 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
 - [x] Plan agreed and the manual setup tested end-to-end (in a Linux container, Nov 2026):
       toolchain installs, a minimal UART "hello" prints under QEMU, GDB attaches and breaks
       at `main`.
-- [ ] **Now: Stage 0, a reproducible environment.** `Dockerfile`, `.devcontainer/` and the Docker
+- [ ] **Stage 0, a reproducible environment (only the Windows build left).** `Dockerfile`, `.devcontainer/` and the Docker
       path in `docs/SETUP.md` are written. Built and checked on the Mac. **Windows build postponed**
       (Kavin's choice, Nov 2026), so Stage 0 isn't finished. See `docs/PLAN.md`.
 - [x] Smoke test (Dec 2026): Kavin wrote `start.S`, `linker.ld`, `main.c` and the `Makefile`.
