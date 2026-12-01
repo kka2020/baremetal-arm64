@@ -47,6 +47,11 @@ numbering, add 32 to SPI numbers and 16 to PPI numbers. Check this in the GIC sp
   - after one character arrives, with the FIFOs at their reset setting: `0xc0` (TXFE + bit 6
     RXFF). One character made the receive side "full", consistent with the FIFOs being disabled
     at reset (`UARTLCR_H`.FEN; check in the PL011 manual).
+- **QEMU allowed an unaligned store with the MMU off.** `str x1, [x0]` with `x0 = buf + 1` simply
+  completed (checked in GDB, Dec 2026). The architecture treats data accesses as Device memory
+  while the MMU is off, and unaligned Device accesses should raise an alignment fault, so real
+  hardware is likely to be stricter. (That's from the ARM manual's rules for "stage 1
+  translation disabled"; check the section.) Keep loads and stores naturally aligned.
 - **Reading `UARTDR` has side effects.** Reading it in GDB took the waiting character: the flags
   went back to `0x90`. And when the receive side is empty, QEMU's `UARTDR` reads as the **last
   character received** (`0x61` after typing `a`), or 0 if nothing has ever arrived. Don't `x` the
