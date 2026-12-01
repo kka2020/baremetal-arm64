@@ -49,3 +49,27 @@ fresh.
 - **Lesson:** "it works" doesn't mean the code is right. QEMU never exercises Aff3, so only tracing
   the register values (or `p/x $x1` in GDB) could catch this. When building a constant, prefer
   the form where the value is visible in one place.
+
+### 2026-12-01: UART writes lost at `-O2` because the register macro wasn't `volatile`
+- **Stage:** smoke test (`main.c`)
+- **Symptom:** none with the real program, which is what made it dangerous. `make run` printed
+  `Hello world!` correctly at both `-O0` and `-O2`. The bug only showed with a targeted test:
+  three single-character writes, `write_char('O'); write_char('K'); write_char('\n');`, printed
+  **only `\n`** at `-O2`.
+- **How I found it:** in code review. The `UARTDR` pointer had just been turned from a variable
+  into a `#define`, and the new macro's cast was `(uint32_t*)`, without `volatile`. To check
+  whether that mattered, I built the three-write test at `-O2` and read the disassembly
+  (`aarch64-linux-gnu-objdump -d kernel.elf`). `main` contained **one** `str` to `0x09000000`
+  instead of three. With `volatile` added, there were three `str` instructions and `O K \n` printed.
+- **Cause:** without `volatile`, the compiler treats the UART data register as ordinary memory.
+  Writing the same address three times with nothing reading it in between looks pointless, so
+  **dead-store elimination** keeps only the last write. For a device register every write is a
+  side effect (a character sent), and `volatile` is what tells the compiler that. The string loop
+  happened to survive only because GCC didn't optimise that loop as aggressively, not because the
+  code was correct.
+- **Fix:** put `volatile` inside the macro's cast:
+  `#define UARTDR ((volatile uint32_t*) (UART_BASE + UARTDR_OFFSET))`.
+- **Lesson:** correct output isn't proof. Test the case the compiler is most likely to optimise
+  (repeated writes to one address at `-O2`) and check the disassembly. Also: `volatile` only stops
+  the *compiler* removing or merging accesses. It doesn't stop the *CPU* reordering them; that
+  needs memory barriers (Stage 2).

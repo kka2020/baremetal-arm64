@@ -16,7 +16,7 @@ _start:
     // Core is boot core only if all AFF levels are 0
     cbnz x0, _sleep
 
-    // Can't directly ldr into sp (treats 31 as xzr 
+    // Can't directly ldr into sp (treats 31 as xzr
     // instead of sp)
     ldr x0, =stack_top
     mov sp, x0
