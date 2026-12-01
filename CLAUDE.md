@@ -62,10 +62,10 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
 - [ ] **Now: Stage 0, a reproducible environment.** `Dockerfile`, `.devcontainer/` and the Docker
       path in `docs/SETUP.md` are written. Built and checked on the Mac. **Windows build postponed**
       (Kavin's choice, Nov 2026), so Stage 0 isn't finished. See `docs/PLAN.md`.
-- [ ] **Now:** smoke test. Kavin writes the four starter files himself (`docs/SETUP.md`, step 5).
-      Done and committed: `start.S`, `linker.ld` (both reviewed and test-linked). Next: `main.c`
-      (UART output), then the `Makefile`.
-- [ ] Stage 1: UART driver.
+- [x] Smoke test (Dec 2026): Kavin wrote `start.S`, `linker.ld`, `main.c` and the `Makefile`.
+      `make run` prints over the UART; `make debug` + `make gdb` stops at `main`. Works at `-O0`
+      and `-O2`.
+- [ ] **Next: Stage 1, the UART driver.** See `docs/PLAN.md`.
 - [ ] Stage 2: exceptions, the GIC, the timer and an interrupt-driven UART.
 - [ ] Stage 3 (stretch goal): virtio-rng driver.
 - [ ] Deliverables: CI self-tests, README write-up, CV bullets.

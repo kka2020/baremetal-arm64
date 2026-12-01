@@ -14,7 +14,8 @@ instead of a list of manual steps. If CI fails, the cause is the code, not a dif
       `gdb-multiarch`, `qemu-system-arm`, `device-tree-compiler`. These are the packages tested in
       `docs/SETUP.md`.
 - [x] (Optional) `.devcontainer/devcontainer.json`, so VS Code can "Reopen in Container".
-- [ ] The image builds and runs the smoke test on **both** the Mac and Windows.
+- [ ] The image builds and runs the smoke test on **both** the Mac and Windows. (Mac: done,
+      Dec 2026. Windows: postponed.)
 - [x] `docs/SETUP.md` is updated so the Docker workflow is the main path and the manual steps are
       a fallback.
 - [ ] Later, the CI workflow (deliverable 2) reuses the same image.
@@ -34,6 +35,8 @@ Kavin writes `start.S`, `linker.ld`, `main.c` and `Makefile` himself, following
 `docs/SETUP.md` step 5.
 
 **Done when:** `make run` prints a message, and `make debug` plus GDB stops at `main`.
+
+**Status:** done (Dec 2026). Also checked at `-O2`.
 
 ## Stage 1: UART driver
 
