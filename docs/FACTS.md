@@ -41,6 +41,17 @@ numbering, add 32 to SPI numbers and 16 to PPI numbers. Check this in the GIC sp
 
 ## Toolchain and QEMU quirks
 
+- **PL011 flag register (`UARTFR`, `0x09000018`)**, read in GDB (Dec 2026, QEMU 8.2.2):
+  - idle, and straight after printing 13 characters: `0x90` (bit 7 TXFE + bit 4 RXFE). QEMU
+    appears to send each character immediately, so TXFF never shows as set;
+  - after one character arrives, with the FIFOs at their reset setting: `0xc0` (TXFE + bit 6
+    RXFF). One character made the receive side "full", consistent with the FIFOs being disabled
+    at reset (`UARTLCR_H`.FEN; check in the PL011 manual).
+- **Reading `UARTDR` has side effects.** Reading it in GDB took the waiting character: the flags
+  went back to `0x90`. And when the receive side is empty, QEMU's `UARTDR` reads as the **last
+  character received** (`0x61` after typing `a`), or 0 if nothing has ever arrived. Don't `x` the
+  data register in GDB unless you mean to take the character.
+
 - With `-nographic`, the UART is connected to the terminal. **Quit with `Ctrl-A`, then `X`.**
 - The GNU linker warns `kernel.elf has a LOAD segment with RWX permissions` for a single-segment
   bare-metal image. It's harmless here.
