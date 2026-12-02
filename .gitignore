@@ -12,3 +12,7 @@ virt.dts
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
+
+# Test build output (tests/Makefile)
+tests/build/
+__pycache__/

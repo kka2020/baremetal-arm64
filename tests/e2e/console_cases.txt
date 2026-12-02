@@ -1,0 +1,24 @@
+# End-to-end console cases: what is typed into the UART, and the exact bytes echoed back.
+#
+# Format:  name | typed | expected echo
+# Escapes: \r (CR, what Enter sends in a raw terminal), \n (LF), \x7f (Backspace/DEL), \\ (a \).
+# '|' and '~' can't appear in a field ('~' is the runner's end-of-echo sentinel).
+#
+# Each case boots a fresh kernel. The banner is what the kernel prints before reading input.
+
+banner = Echo test:\r\n
+
+# Input normalising: CR, LF and CRLF each count as one line end ...
+CR alone                    | \r          | \r\n
+CRLF is one line end        | \r\n        | \r\n
+LF alone                    | \n          | \r\n
+two CRs are two line ends   | \r\r        | \r\n\r\n
+two CRLFs                   | \r\n\r\n    | \r\n\r\n
+LF then CR is two line ends | \n\r        | \r\n\r\n
+# ... and only the LF straight after a CR is dropped (the 2026-12-02 lost-newline bug).
+CRLF then LF                | \r\n\n      | \r\n\r\n
+CRLF then two LFs           | \r\n\n\n    | \r\n\r\n\r\n
+text around CRLF            | ab\r\ncd    | ab\r\ncd
+# Bytes with no special meaning pass straight through.
+NUL byte passes through     | a\x00b      | a\x00b
+high byte passes through    | a\xffb      | a\xffb
