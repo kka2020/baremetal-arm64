@@ -1,8 +1,8 @@
 # AArch64 assembly: a crash course
 
 Just enough AArch64 (64-bit ARM) assembly to write `start.S`. It assumes you know C and have
-never written ARM assembly. Later stages will need more (memory loads and stores, `msr` for the
-vector table, barriers). Add those here when you reach them.
+never written ARM assembly. Section 11 adds memory stores, needed for clearing `.bss`. Later
+stages will need more (`msr` for the vector table, barriers). Add those here when you reach them.
 
 The assembler behaviour described here (comments, `#define`, local labels, errors, relocations)
 was checked with the Docker image's GCC 13 / binutils 2.42 in Nov 2026. For the official
@@ -183,6 +183,84 @@ p/x $sp             # print sp in hex
 GDB **can't** read system registers like `$MPIDR_EL1` or `$CurrentEL` here (it prints `void`;
 checked Nov 2026). To see one, `stepi` past your own `mrs` and print the `x` register it wrote.
 
+## 11. Storing to memory
+
+AArch64 is a **load/store architecture**: arithmetic only works on registers, and the only
+instructions that write memory are stores. (x86 has `add [mem], reg`; ARM doesn't.) Every form
+below was assembled and stepped through in GDB under QEMU in Dec 2026.
+
+```asm
+    str  x1, [x0]        // memory[x0] = x1   (C: *p = v)
+```
+
+- **The source comes first.** This is the exception to "destination first" (section 2): `str`
+  reads `x1` and writes memory.
+- **Square brackets mean "the memory at this address"**, like `*p` in C.
+
+### Size
+
+| Instruction | Bytes written | C equivalent |
+|---|---|---|
+| `str x1, [x0]` | 8 | `*(uint64_t *)p = v` |
+| `str w1, [x0]` | 4 | `*(uint32_t *)p = v` |
+| `strh w1, [x0]` | 2 (halfword) | `*(uint16_t *)p = v` |
+| `strb w1, [x0]` | 1 (byte) | `*(uint8_t *)p = v` |
+
+A write through a `volatile uint32_t *` (like the UART data register) compiles to `str w…`.
+
+**Storing zero:** `str xzr, [x0]` writes 8 zero bytes. There's no need to put 0 in a register
+first, because the zero register always reads as 0 (section 1).
+
+### Addressing modes
+
+| Form | Address written | Does `x0` change? | C-ish meaning |
+|---|---|---|---|
+| `str x1, [x0]` | `x0` | no | `*p = v` |
+| `str x1, [x0, #8]` | `x0 + 8` | no | `p[1] = v` (8-byte elements) |
+| `str x1, [x0, #8]!` | `x0 + 8` | yes, `x0 += 8` **before** the store (pre-index) | `*(++p) = v` |
+| `str x1, [x0], #8` | `x0` | yes, `x0 += 8` **after** the store (post-index) | `*p++ = v` |
+
+`!` means "write the new address back into the register". Post-index is the natural fit for
+"store, then move on" loops: the pointer update comes free with the store. In the GDB test,
+`str xzr, [x0, #16]!` then `str xzr, [x0], #8` moved `x0` by 16, then by another 8.
+
+### Two registers at once: `stp`
+
+```asm
+    stp  x1, x2, [x0]    // memory[x0] = x1, memory[x0 + 8] = x2   (16 bytes)
+```
+
+**Store pair.** Common for saving registers on the stack, and for filling memory 16 bytes at a
+time. It takes the same addressing modes.
+
+### Loads mirror stores
+
+`ldr`, `ldrh`, `ldrb` and `ldp` (load pair) take the same sizes and addressing modes. The only
+difference is direction: the register is the destination. (`ldr x0, =sym` from section 3 is a
+separate pseudo-instruction that happens to share the name.)
+
+### Alignment
+
+A store is **naturally aligned** when its address is a multiple of its size: 8-byte stores at
+multiples of 8, 4-byte stores at multiples of 4, and so on.
+
+- **QEMU didn't care.** An 8-byte `str` to `buf + 1` completed without a fault (`docs/FACTS.md`).
+- **Real hardware is likely to.** With the MMU off, the architecture treats data accesses as
+  **Device memory**, and an unaligned access to Device memory raises an **alignment fault** (an
+  exception). This comes from the Arm ARM's rules for when stage 1 translation is disabled. It
+  isn't tested here, because the project only runs on QEMU.
+- **The compiler can do it behind your back.** With this project's flags at `-O2`
+  (`-mgeneral-regs-only`), eight one-byte assignments through a `char *` compiled to **one 8-byte
+  `str`**, even though nothing says the pointer is 8-byte aligned. Adding **`-mstrict-align`**
+  turned it back into eight `strb`s. (Checked with GCC 13.3, Dec 2026.)
+
+### Checking it in GDB
+
+```
+x/4gx $x0           # 4 "giant" (8-byte) words at x0, in hex: did the store land?
+p/x $x0             # did the pointer move (pre/post-index)?
+```
+
 ## Applying it to `start.S`
 
 `docs/SETUP.md` step 5 lists what `start.S` must do. Each requirement is a question this course
@@ -198,3 +276,8 @@ gives you the tools for:
    instruction can then put it into `sp`? Does it matter whether this comes before or after the
    core check?
 5. **Calling `main`:** `b` or `bl`, and why? What goes after it in case `main` returns?
+6. **Clearing `.bss`** (section 11): how do you get the start and end addresses from the linker
+   script? Which store form writes zero and moves the pointer in one go? Which `b.` condition
+   keeps looping while the pointer is below the end, and does the loop behave if `.bss` is empty?
+   What size must `.bss` be a multiple of for your step size, and what in `linker.ld` guarantees
+   it? Must this happen before or after `sp` is set, and before `bl main`?
