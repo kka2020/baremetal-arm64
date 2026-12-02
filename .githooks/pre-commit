@@ -1,0 +1,47 @@
+#!/bin/sh
+# Pre-commit hook: run the test suite (tests/Makefile) on exactly what is staged, and block the
+# commit if anything fails.
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# Skip in an emergency:    git commit --no-verify
+#
+# The staged files are exported to tests/build/precommit (ignored by Git), so unstaged edits in
+# the working tree can't make a broken commit pass or a good one fail. On the Mac, the tests run
+# in the Docker image; inside the container (where QEMU is installed), they run directly.
+
+set -u
+top=$(git rev-parse --show-toplevel) || exit 1
+tree="$top/tests/build/precommit"
+log="$top/tests/build/precommit.log"
+
+rm -rf "$tree"
+mkdir -p "$tree"
+git checkout-index --all --prefix="$tree/" || exit 1
+
+echo "pre-commit: running the test suite on the staged files..."
+if command -v qemu-system-aarch64 >/dev/null 2>&1; then
+    make -C "$tree/tests" > "$log" 2>&1
+else
+    if ! docker info >/dev/null 2>&1; then
+        echo "pre-commit: Docker isn't running, so the tests can't run."
+        echo "            Start Docker (OrbStack), or skip once with: git commit --no-verify"
+        exit 1
+    fi
+    docker run --rm -v "$tree":/work baremetal-arm64 make -C tests > "$log" 2>&1
+fi
+status=$?
+
+if [ "$status" -eq 0 ]; then
+    grep -E '^----' "$log"
+    echo "pre-commit: all tests passed."
+else
+    # Show the failures and per-suite summaries (or the whole log if the build itself failed).
+    if grep -qE '^(FAIL|----)' "$log"; then
+        grep -E '^(FAIL|----)' "$log"
+    else
+        cat "$log"
+    fi
+    echo "pre-commit: tests FAILED, commit blocked. Full log: tests/build/precommit.log"
+    echo "            Skip once with: git commit --no-verify"
+fi
+exit "$status"

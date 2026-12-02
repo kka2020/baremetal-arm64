@@ -38,6 +38,8 @@ class Report:
             print(f"PASS {self.suite}: {name}")
         else:
             self.failed += 1
+            if len(detail) > 300:   # e.g. a 2000-byte burst echo
+                detail = detail[:300] + f"... ({len(detail)} chars)"
             print(f"FAIL {self.suite}: {name}: {detail}")
         sys.stdout.flush()
         return ok
