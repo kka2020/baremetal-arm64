@@ -24,6 +24,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 # - gdb-multiarch:                 debugger that understands ARM64
 # - qemu-system-arm:               provides qemu-system-aarch64, the emulator
 # - device-tree-compiler:          dtc, to read QEMU's hardware description
+# - gcc:                           the native host compiler, for the host unit tests (tests/).
+#                                   Builds programs for the machine the container runs on, with
+#                                   libc and the ASan/UBSan runtimes
+# - python3:                       runs the end-to-end serial tests (tests/e2e). It was already
+#                                   pulled in by gdb-multiarch, but listed so tests can rely on it
 # Deleting apt's package lists afterwards keeps the image smaller.
 RUN apt-get update \
  && apt-get install -y \
@@ -35,6 +40,8 @@ RUN apt-get update \
         gdb-multiarch \
         qemu-system-arm \
         device-tree-compiler \
+        gcc \
+        python3 \
  && rm -rf /var/lib/apt/lists/*
 
 # The repo is mounted at /work from the host, so it is owned by the host's user. Without this,

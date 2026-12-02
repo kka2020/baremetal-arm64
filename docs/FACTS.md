@@ -109,3 +109,10 @@ Checked on the Mac (M5, OrbStack, arm64 image) in Nov 2026:
   `ubuntu` user. So Git's `safe.directory` setting isn't needed on the Mac. It's kept for other
   hosts, such as GitHub Actions.
 - The image is about 2 GB on disk, mostly QEMU's recommended packages (GUI libraries and firmware).
+- Dec 2026: the image also installs `gcc` (the native host compiler, GCC 13.3.0) and `python3`
+  (3.12.3), for the tests in `tests/`. Without `gcc`, `gcc: command not found`: the cross-compiler
+  package doesn't provide it. A test program built with `-fsanitize=address,undefined` ran.
+  Python was already present as a `gdb-multiarch` dependency, but is now listed explicitly.
+- `char` is **unsigned** by default in the arm64 image (`char c = -1; c < 0` is false), and
+  `-fsigned-char` makes it signed. On x86-64 (e.g. GitHub Actions runners) the default is signed,
+  so the host unit tests are built both ways.
