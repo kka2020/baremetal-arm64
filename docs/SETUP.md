@@ -203,6 +203,11 @@ Useful commands: `stepi` (one instruction), `info registers`, `x/4x <address>` (
 ## Step 8: Git and notes
 Commit once the smoke test works. Log every real bug in `NOTES.md`.
 
+## Step 9: Tests
+Run the test suite with `docker run --rm -v "$PWD":/work baremetal-arm64 make -C tests` (or
+`make -C tests` inside the container). Enable the pre-commit hook once per clone with
+`git config core.hooksPath .githooks`, so every commit is tested. See `docs/TESTING.md`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
