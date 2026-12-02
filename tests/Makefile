@@ -19,6 +19,7 @@ all: kernels
 	@fail=0; \
 	for o in $(OPTS); do \
 	    $(PY) image/check_image.py build/$$o/kernel.elf $$o || fail=1; \
+	    $(PY) gdb/bss_clear.py $$o build/$$o/gdb || fail=1; \
 	    $(PY) e2e/serial.py build/$$o/kernel.elf e2e/console_cases.txt $$o || fail=1; \
 	done; \
 	if [ $$fail -eq 0 ]; then echo "==== ALL TESTS PASSED"; else echo "==== SOME TESTS FAILED"; fi; \
