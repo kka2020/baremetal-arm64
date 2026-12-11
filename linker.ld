@@ -16,8 +16,11 @@ SECTIONS {
         *(.data*)
     }
 
-    .bss : {
+    .bss : ALIGN(8) {
+        bss_start = .;
         *(.bss*)
+        . = ALIGN(8);
+        bss_end = .;
     }
 
     . = ALIGN(16);

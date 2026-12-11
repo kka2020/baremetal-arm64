@@ -73,3 +73,42 @@ fresh.
   (repeated writes to one address at `-O2`) and check the disassembly. Also: `volatile` only stops
   the *compiler* removing or merging accesses. It doesn't stop the *CPU* reordering them; that
   needs memory barriers (Stage 2).
+
+### 2026-12-01: printing hangs after any lower-case key is typed (flag register read from the wrong offset)
+- **Stage:** 1 (UART driver)
+- **Symptom:** `Hello world!` printed fine. But with input arriving mid-print, a test that printed
+  400 dots stopped after 74 and hung forever, stuck in `while (transmit_full())`.
+- **How I found it:** in code review. The `UARTFR` macro used `UARTDR_OFFSET`, so the "flag check"
+  read the data register. In GDB, reading `UARTDR` (`x/1wx 0x09000000`) after typing `a` returned
+  `0x61` on every read, even once the flags (`0x09000018`) said the receive side was empty again.
+  Then I confirmed the hang with the 400-dot test, typing `a` after 1 s.
+- **Cause:** a one-word copy-paste slip. It hid because an empty `UARTDR` reads as 0, so bit 5
+  (TXFF's position) was clear and the code never waited. Once a character arrived, QEMU kept
+  returning it, and every lower-case letter has bit 5 set (it's the bit that separates `a` from
+  `A`). So the code saw "transmit FIFO full" forever. Reading `UARTDR` also *consumes* input, so
+  the check would have stolen characters from `read_char` too.
+- **Fix:** `UARTFR` uses `UARTFR_OFFSET` (`0x018`).
+- **Lesson:** test with input arriving, not just output. And check a new register macro against
+  GDB: `x/1wx` on the address should show the value the code expects (`0x90` when idle).
+
+### 2026-12-02: clearing `.bss` wrote 8 bytes past the end when `.bss` was empty
+- **Stage:** 1 (`start.S`, `.bss` clearing)
+- **Symptom:** none at run time. The current `main.c` has no zero-initialised globals, so `.bss`
+  is empty (`bss_start` = `bss_end`), yet the clearing loop still zeroed 8 bytes at `bss_end`,
+  which is outside `.bss` (the bottom of the stack area).
+- **How I found it:** in code review, then a test. I built `start.S` and `linker.ld` with a
+  throwaway `main.c` that had no `.bss`, wrote a marker (`set {long}0x<bss_start> =
+  0x1111111111111111`) in GDB before the loop ran, and broke at `main`. `x/2gx` showed the marker
+  had been zeroed.
+- **Cause:** the loop stored first and compared afterwards (`str xzr, [x0], #8`; `cmp`; `b.lt`),
+  like a C `do { } while`, so the body always ran at least once. My first fix, `b 1f` to the
+  `b.lo`, skipped the `cmp`, so `b.lo` tested flags nothing had set. At reset `cpsr` is `0x3c5`
+  (NZCV all 0), and with C clear, `lo` is true, so the loop would still have run once. (Worked
+  out from the flags, then confirmed later by the GDB test in `tests/gdb/bss_clear.py`: with that
+  version, the 8 bytes after `bss_end` were zeroed.)
+- **Fix:** branch to the `cmp` before the first store, turning the loop into a `while`:
+  `b 2f` / `1: str xzr, [x0], #8` / `2: cmp x0, x1` / `b.lo 1b`. Rerunning the test left the
+  marker untouched. Also in this change: `b.lt` (signed) became `b.lo` (unsigned), because
+  addresses are unsigned.
+- **Lesson:** test a loop with zero iterations. When jumping into the middle of a loop, check
+  that every instruction the branch depends on (here, the flag-setting `cmp`) still runs first.

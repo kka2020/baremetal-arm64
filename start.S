@@ -21,8 +21,18 @@ _start:
     ldr x0, =stack_top
     mov sp, x0
 
-    // If main returns, fall through to sleep
+    // Zero-out bss
+    ldr x0, =bss_start
+    ldr x1, =bss_end
+    b 2f
+1:
+    str xzr, [x0], #8
+2:
+    cmp x0, x1
+    b.lo 1b
+
     bl main
+    // If main returns, fall through to sleep
 
 // Infinite sleep loop
 _sleep:
