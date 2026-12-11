@@ -13,6 +13,16 @@ SRCS   := $(wildcard $(ROOT)/*.c $(ROOT)/*.S $(ROOT)/*.h) $(ROOT)/linker.ld $(RO
 
 KERNELS := $(OPTS:%=build/%/kernel.elf)
 
+# The tests need the ARM toolchain, QEMU, GDB, the host gcc and Python from the Docker image.
+# Run on the Mac itself, the first missing tool would otherwise surface as a Python traceback.
+TOOLS   := aarch64-linux-gnu-gcc aarch64-linux-gnu-readelf qemu-system-aarch64 gdb-multiarch gcc python3
+MISSING := $(strip $(foreach t,$(TOOLS),$(if $(shell command -v $(t)),,$(t))))
+ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
+ifneq ($(MISSING),)
+$(error Missing $(MISSING). Run the tests inside the Docker image: docker run --rm -v "$$PWD":/work baremetal-arm64 make test)
+endif
+endif
+
 .PHONY: all kernels clean
 
 all: kernels

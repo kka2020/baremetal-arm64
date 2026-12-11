@@ -103,9 +103,16 @@ def main() -> None:
     burst = bytes(b"abcdefghijklmnopqrstuvwxyz0123456789"[i % 36] for i in range(2000))
     cases.append(("2000-byte burst echoed without loss", burst, burst))
 
+    no_banner = False
     for name, inp, exp in cases:
+        if no_banner:
+            # The kernel didn't boot to its banner once; every other case would just wait
+            # TIMEOUT_S for the same thing. Fail them straight away.
+            r.check(name, False, "skipped: an earlier case got no banner")
+            continue
         got, err = run_case(elf, banner, inp)
         if err:
+            no_banner = err.startswith("no banner")
             r.check(name, False, err)
         else:
             r.check(name, got == exp, f"typed '{escape(inp)}', expected '{escape(exp)}', got '{escape(got)}'")
