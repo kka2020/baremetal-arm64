@@ -37,7 +37,7 @@ was checked by putting the bug back in a scratch copy and confirming the test fa
 | **Image checks** | `tests/image/check_image.py` | Reads `kernel.elf` with `readelf`/`nm`. Entry point = `_start` = `0x40080000`; `.text` first; no unexpected loaded sections; `bss_start`/`bss_end` 8-aligned and matching `.bss`; `stack_top` 16-aligned, above `.bss`, inside RAM | Layout bugs that QEMU doesn't care about. Removing `ALIGN(8)` from `.bss` → `bss_start is 8-byte aligned` fails |
 | **GDB tests** | `tests/gdb/bss_clear.py`, `bss_fixtures.c` | Builds `start.S` + `linker.ld` with tiny fixture `main`s (empty, 3-byte and 100-byte `.bss`). Starts QEMU paused, plants markers in memory with GDB **before `_start` runs**, runs to `main`, then checks that `.bss` is zero and that the 16 bytes after `bss_end` are untouched | Boot-code bugs with no visible output. QEMU's RAM starts zeroed, so a check inside the kernel would pass even with no clearing loop at all. The store-before-compare loop and the jump-to-`b.lo` version both zero 8 bytes past `bss_end` → caught |
 | **End-to-end serial** | `tests/e2e/serial.py`, `console_cases.txt` | Boots the real kernel (one fresh QEMU per case), waits for the banner, types the input plus a sentinel byte (`~`), and reads until the sentinel echoes back. Compares the exact bytes. Also runs a 2000-byte burst | Driver and integration bugs. The `\r\n\n` lost-newline bug; `UARTFR` at the wrong offset (every case times out); `volatile` dropped (at `-O2` the banner comes out as `Echo test:\n`) |
-| **Host unit tests** (after the `main.c` refactor) | `tests/unit/` | Pure logic (CR/LF handling, line editor) compiled natively with ASan + UBSan, linked against a fake UART, and built with both `-fsigned-char` and `-funsigned-char` | Logic bugs, out-of-bounds writes, and `char`-signedness bugs that the arm64 build hides |
+| **Host unit tests** | `tests/unit/test_console.c`, `tests/harness/`, `tests/fakes/` | `src/console.c` compiled with the container's own `gcc` and linked against `fake_uart.c` instead of `src/uart.c` (the link-time seam). Built with ASan + UBSan, at `-O0` and `-O2`, with `char` both signed and unsigned. Reads use the same `~` sentinel as the end-to-end tests, and the fake UART flags any read past the typed input | Logic bugs, out-of-bounds accesses and `char`-signedness bugs. The lost-newline bug fails `read_crlf_lf`; a `console_init` that doesn't reset fails `init_resets_cr_state`; reading past a string's NUL is an ASan `global-buffer-overflow` |
 
 ### Why the sentinel instead of a delay
 
@@ -60,7 +60,14 @@ the fix.
 
 ## Adding tests
 
-- **A new console behaviour:** add a line to `tests/e2e/console_cases.txt`
+- **New logic in `src/console.c`:** add a test function to `tests/unit/test_console.c` and list it
+  in the `tests[]` table. Use `check_read()` for input cases and `check_written()` for output.
+  A new pure-logic file (e.g. a ring buffer) gets its own `tests/unit/test_<name>.c` and a rule
+  in `tests/Makefile` like the `test_console_*` ones.
+- **The C harness** (`tests/harness/check.h`) prints the same `PASS`/`FAIL`/`----` lines as the
+  Python layers. Its core uses no libc, and all output goes through `check_out()`, so in Stage 2
+  the same tests can be built into a self-test kernel with a UART back end.
+- **A new console behaviour seen end to end:** add a line to `tests/e2e/console_cases.txt`
   (`name | typed | expected`, with `\r`, `\n` and `\xNN` escapes). If the banner changes, update
   the `banner =` line.
 - **New source files** need no test changes. `tests/Makefile` builds each level with the project's
