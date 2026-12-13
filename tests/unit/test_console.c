@@ -11,6 +11,7 @@
  * *next* read, which would block on real hardware.
  */
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "check.h"
@@ -88,6 +89,87 @@ static void write_reads_nothing(void) {
     CHECK(fake_uart_input_left() == 1);
 }
 
+/* ---- Line editor: console_read_line (contract in src/console.h) ---- */
+
+/*
+ * Type input + '~', call console_read_line with a buffer of exactly buf_size bytes, and check:
+ *   - the return value and the stored line (expected), and that buf[len] is the NUL;
+ *   - the exact echo written to the UART;
+ *   - the line consumed exactly its own input: the next console_read_char() is the '~'
+ *     (so a CRLF Enter counted as one line end, and nothing after Enter was eaten).
+ * The buffer is a heap allocation of exactly buf_size bytes, so a write past its end is an
+ * ASan heap-buffer-overflow. It starts filled with 0xaa, so a missing NUL is visible.
+ */
+static void check_line(size_t buf_size, const char *input, size_t input_len,
+                       const char *expected, size_t expected_len,
+                       const char *echo, size_t echo_len) {
+    char *buf = malloc(buf_size);
+    memset(buf, 0xaa, buf_size);
+    fake_uart_type(input, input_len);
+    fake_uart_type("~", 1);
+
+    size_t len = console_read_line(buf, buf_size);
+
+    CHECK(len == expected_len);
+    CHECK_BYTES(buf, len < buf_size ? len : buf_size, expected, expected_len);
+    CHECK(len < buf_size && buf[len] == '\0');
+    check_written(echo, echo_len);
+    CHECK(console_read_char() == '~');
+    CHECK(fake_uart_input_left() == 0);
+    CHECK(!fake_uart_read_past_end());
+    free(buf);
+}
+
+/* Most cases use a roomy buffer; the "full" cases use a small one. */
+#define LINE(input, expected, echo) check_line(32, BYTES(input), BYTES(expected), BYTES(echo))
+
+static void line_basic(void)         { LINE("abc\r",            "abc", "abc\r\n"); }
+static void line_ends_with_lf(void)  { LINE("abc\n",            "abc", "abc\r\n"); }
+static void line_crlf_is_one_enter(void) { LINE("abc\r\n",      "abc", "abc\r\n"); }
+static void line_empty(void)         { LINE("\r",               "",    "\r\n"); }
+
+static void backspace_del(void)      { LINE("abx\x7f" "c\r",    "abc", "abx\b \bc\r\n"); }
+static void backspace_bs(void)       { LINE("abx\x08" "c\r",    "abc", "abx\b \bc\r\n"); }
+static void backspace_on_empty_line(void) { LINE("\x7f\x08" "ab\r", "ab", "ab\r\n"); }
+static void backspace_past_start(void) {
+    LINE("ab\x7f\x7f\x7f" "c\r", "c", "ab\b \b\b \bc\r\n");
+}
+
+/* Control characters below 0x20 (Tab, Escape, Ctrl-C, NUL) are neither stored nor echoed. */
+static void control_chars_ignored(void) { LINE("a\tb\x1b\x03\0c\r", "abc", "abc\r\n"); }
+/* Documented limitation: an arrow key's ESC is dropped, but "[A" is ordinary text. */
+static void arrow_key_leaves_text(void) { LINE("\x1b[A\r",       "[A",  "[A\r\n"); }
+/* Bytes >= 0x80 are not control characters, so they are stored. With a signed char they are
+ * negative, so a plain `ch < 0x20` check would wrongly drop them (caught by the signed build). */
+static void high_bytes_stored(void)  { LINE("\xe9\xff\r",       "\xe9\xff", "\xe9\xff\r\n"); }
+
+/* A 4-byte buffer holds 3 characters. Extra ones are ignored: not stored, not echoed. */
+static void full_buffer_ignores_extra(void) {
+    check_line(4, BYTES("abcdef\r"), BYTES("abc"), BYTES("abc\r\n"));
+}
+static void full_buffer_exact_fit(void) {
+    check_line(4, BYTES("abc\r"), BYTES("abc"), BYTES("abc\r\n"));
+}
+/* Backspace still works once full, and frees a slot for the next character. */
+static void full_buffer_backspace_then_type(void) {
+    check_line(4, BYTES("abcd\x7f" "e\r"), BYTES("abe"), BYTES("abc\b \be\r\n"));
+}
+/* buf_size 1 has room only for the NUL: every character is ignored. */
+static void buffer_of_one(void) {
+    check_line(1, BYTES("ab\r"), BYTES(""), BYTES("\r\n"));
+}
+
+/* Two lines in a row: the second call starts with an empty line. */
+static void two_lines(void) {
+    char buf[16];
+    fake_uart_type(BYTES("one\rtwo\r\n"));
+    CHECK(console_read_line(buf, sizeof buf) == 3);
+    CHECK_BYTES(buf, 4, "one", 4);
+    CHECK(console_read_line(buf, sizeof buf) == 3);
+    CHECK_BYTES(buf, 4, "two", 4);
+    check_written(BYTES("one\r\ntwo\r\n"));
+}
+
 static void setup(void) {
     fake_uart_reset();
     console_init();
@@ -100,6 +182,11 @@ static const struct check_test tests[] = {
     T(read_nul), T(read_high_bytes), T(init_resets_cr_state),
     T(write_lf), T(write_cr), T(write_plain), T(write_string), T(write_empty_string),
     T(write_high_byte), T(write_reads_nothing),
+    T(line_basic), T(line_ends_with_lf), T(line_crlf_is_one_enter), T(line_empty),
+    T(backspace_del), T(backspace_bs), T(backspace_on_empty_line), T(backspace_past_start),
+    T(control_chars_ignored), T(arrow_key_leaves_text), T(high_bytes_stored),
+    T(full_buffer_ignores_extra), T(full_buffer_exact_fit), T(full_buffer_backspace_then_type),
+    T(buffer_of_one), T(two_lines),
 };
 
 int main(int argc, char **argv) {

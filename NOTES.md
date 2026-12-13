@@ -112,3 +112,21 @@ fresh.
   addresses are unsigned.
 - **Lesson:** test a loop with zero iterations. When jumping into the middle of a loop, check
   that every instruction the branch depends on (here, the flag-setting `cmp`) still runs first.
+
+### 2026-12-13: line editor dropped bytes 0x80–0xff when `char` is signed
+- **Stage:** 1 (`console.c`, `console_read_line`)
+- **Symptom:** none on the target, which is what made it dangerous. The kernel and every
+  QEMU test behaved correctly. Only the host unit test `high_bytes_stored` failed, and only in
+  the build with `-fsigned-char`: typing `\xe9\xff` then Enter returned length 0 instead of 2.
+- **How I found it:** the unit tests are built twice, with `char` signed and unsigned. The
+  unsigned build passed 36/36; the signed build failed this one test
+  (`unit/test_console.c:113: len == expected_len`). The failure pointed at the "ignore control
+  characters" check.
+- **Cause:** `is_ignored` tested `ch < 0x20` on a plain `char`. Whether plain `char` is signed is
+  up to the platform: it's unsigned on AArch64 but signed on x86-64. When it's signed, bytes
+  0x80–0xff are negative (`0xe9` is -23), so they're "less than 0x20" and were dropped as if
+  they were control characters.
+- **Fix:** compare the byte's value as unsigned: `(uint8_t) ch < 0x20`.
+- **Lesson:** never compare a plain `char` with a number unless the sign can't matter. Convert
+  to `uint8_t` (or `unsigned char`) first. Testing on the target alone can't catch this,
+  because the target's `char` happens to be unsigned; building the host tests both ways did.
