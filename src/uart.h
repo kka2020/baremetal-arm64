@@ -4,4 +4,4 @@
 void uart_putc(char ch);
 char uart_getc(void);
 
-#endif
+#endif // UART_H

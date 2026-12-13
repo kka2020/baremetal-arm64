@@ -3,6 +3,12 @@
 #include "console.h"
 #include "uart.h"
 
+static char last_chr = '\0';
+
+void console_init(void) {
+    last_chr = '\0';
+}
+
 void console_write_char(char ch) {
     if (ch == '\n') {
         uart_putc('\r');
@@ -18,8 +24,6 @@ void console_write_string(const char* s) {
 }
 
 char console_read_char(void) {
-    static char last_chr = '\0';
-
     // Keep reading until we hit a non-skipped character (currently just \n)
     char ch;
     bool skip;

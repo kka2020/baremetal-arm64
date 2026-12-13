@@ -14,7 +14,7 @@
 #define UARTFR ((volatile uint32_t*) (UART_BASE + UARTFR_OFFSET))
 
 static bool transmit_full(void);
-static bool receive_empty(void) ;
+static bool receive_empty(void);
 
 void uart_putc(char ch) {
     while (transmit_full()) {/* WAIT */}
