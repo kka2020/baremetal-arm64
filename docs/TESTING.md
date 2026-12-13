@@ -63,8 +63,9 @@ the fix.
 - **A new console behaviour:** add a line to `tests/e2e/console_cases.txt`
   (`name | typed | expected`, with `\r`, `\n` and `\xNN` escapes). If the banner changes, update
   the `banner =` line.
-- **New source files** are picked up automatically: `tests/Makefile` copies every `*.c`, `*.S` and
-  `*.h` in the repo root and builds with the project's own `Makefile`.
+- **New source files** need no test changes. `tests/Makefile` builds each level with the project's
+  own `Makefile` (`make OUT=tests/build/O0 OPT=-O0`), so a file added to `NAMES` there is built
+  for the tests too.
 - **Planned for Stage 2:**
   - host unit tests for the ring buffer (empty, full, wrap-around) and ESR decoding;
   - a `-DSELFTEST` kernel build that prints `PASS`/`FAIL` lines from inside the kernel (timer

@@ -1,16 +1,14 @@
-# Test suite. Run from the repo root with `make -C tests` (or `make test`, once the top-level
-# Makefile forwards to it), inside the Docker image. See docs/TESTING.md.
+# Test suite. Run with `make test` from the repo root (or `make -C tests`), inside the Docker
+# image. See docs/TESTING.md.
 #
-# Each optimisation level gets its own build directory: the project's sources and Makefile are
-# copied there and built with the project's own Makefile, so the tests check exactly what
-# `make` produces, without touching the build output in the repo root.
+# Each optimisation level is built by the project's own Makefile, run in the repo root with its
+# build directory redirected: `make OUT=tests/build/O0 OPT=-O0`. So the tests check exactly what
+# `make` produces, and the project's own build/ is never touched. The project Makefile decides
+# what is out of date (including header changes, via its .d files), so it is always invoked.
 
-ROOT   := ..
-OPTS   := O0 O2
-PY     := python3 -B
-# The project files a kernel build needs. Copied, not referenced, so each level builds separately.
-SRCS   := $(wildcard $(ROOT)/*.c $(ROOT)/*.S $(ROOT)/*.h) $(ROOT)/linker.ld $(ROOT)/Makefile
-
+ROOT    := ..
+OPTS    := O0 O2
+PY      := python3 -B
 KERNELS := $(OPTS:%=build/%/kernel.elf)
 
 # The tests need the ARM toolchain, QEMU, GDB, the host gcc and Python from the Docker image.
@@ -23,7 +21,7 @@ $(error Missing $(MISSING). Run the tests inside the Docker image: docker run --
 endif
 endif
 
-.PHONY: all kernels clean
+.PHONY: all kernels clean FORCE
 
 all: kernels
 	@fail=0; \
@@ -37,15 +35,15 @@ all: kernels
 
 kernels: $(KERNELS)
 
-# Rebuild a level's kernel whenever any project source changes. The build log is kept quiet
-# (the RWX linker warning is expected) and shown only if the build fails.
-build/%/kernel.elf: $(SRCS)
-	@rm -rf build/$*
+# FORCE: always hand over to the project Makefile, which knows the real dependencies. Its output
+# is kept quiet (the RWX linker warning is expected) and shown only if the build fails.
+build/%/kernel.elf: FORCE
 	@mkdir -p build/$*
-	@cp $(SRCS) build/$*/
 	@echo "build -$*"
-	@$(MAKE) -C build/$* OPT=-$* kernel.elf > build/$*/build.log 2>&1 \
+	@$(MAKE) -C $(ROOT) OUT=tests/build/$* OPT=-$* tests/build/$*/kernel.elf > build/$*/build.log 2>&1 \
 	    || { cat build/$*/build.log; exit 1; }
+
+FORCE:
 
 clean:
 	rm -rf build

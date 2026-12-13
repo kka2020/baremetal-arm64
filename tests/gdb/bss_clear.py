@@ -44,8 +44,8 @@ def free_port() -> int:
 def build(fixture: str, opt: str, out_dir: str) -> str:
     elf = os.path.join(out_dir, f"bss_{fixture.lower()}.elf")
     subprocess.run([CC, *CFLAGS, f"-{opt}", f"-DFIXTURE_{fixture}", *LDFLAGS,
-                    "-T", os.path.join(ROOT, "linker.ld"),
-                    os.path.join(ROOT, "start.S"), os.path.join(HERE, "bss_fixtures.c"),
+                    "-T", os.path.join(ROOT, "src", "linker.ld"),
+                    os.path.join(ROOT, "src", "start.S"), os.path.join(HERE, "bss_fixtures.c"),
                     "-o", elf], check=True)
     return elf
 

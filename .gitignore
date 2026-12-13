@@ -3,6 +3,7 @@
 *.o
 *.bin
 *.map
+build/
 
 # Generated from QEMU (regenerate with docs/SETUP.md step 4)
 virt.dtb
