@@ -102,11 +102,14 @@ option in QEMU's documentation for the installed version.
    - what it is and how to run it (two commands);
    - the memory map, with the source noted (QEMU's device tree);
    - how boot works, from reset to `main`;
-   - design decisions (e.g. disabling interrupts around ring-buffer updates, `volatile` for
-     registers and what it doesn't guarantee);
-   - bugs and how they were found (3–4 entries from `NOTES.md`);
+   - design decisions (e.g. the driver/console split, disabling interrupts around ring-buffer
+     updates);
+   - the test suite and what each layer catches;
    - limitations: single-core, QEMU `virt` only, not tested on real hardware, QEMU is more
      forgiving than real hardware.
+
+   Bug stories stay in `NOTES.md`, not the README (Kavin's decision, Dec 2026). They're for
+   interviews and other write-ups.
 4. **CV bullets and interview preparation** (below).
 
 ## Draft CV bullets (keep only the bullets for finished stages)
