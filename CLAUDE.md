@@ -45,7 +45,8 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
    from QEMU's device tree (`virt.dts`; see `docs/FACTS.md`). Register details come from the
    manuals in `docs/REFERENCES.md`. If unsure, check by running QEMU or GDB, or say you're unsure.
 4. **Keep `NOTES.md` up to date.** After every real bug, help him log the symptom, how he found
-   it and the fix. These entries become the README's debugging section and his interview stories.
+   it and the fix. These entries are his interview stories. They stay in `NOTES.md`,
+   not the README (his decision, Dec 2026).
 5. **Be honest about what's done.** CV bullets and the README only claim stages that are actually
    finished. The project runs on QEMU only and has not been tested on real hardware. Say so.
 6. **Timebox.** Each stage is a valid stopping point. If a stage is overrunning, suggest wrapping
@@ -89,3 +90,5 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
 | `docs/REFERENCES.md` | Which manuals to read for each stage |
 | `NOTES.md` | Bug log: symptom, how it was found, fix |
 | `docs/TESTING.md` | The test suite (`tests/`): layers, how to run it, the pre-commit hook |
+| `docs/WRITING.md` | Context for writing up the project: tone, facts, bug stories, agreed CV text |
+| `README.md` | The public write-up: running it, memory map, boot, design decisions, tests, limits |

@@ -1,7 +1,7 @@
 # Bug log
 
-Log every real bug here: what you saw, how you found it and what fixed it. These entries become
-the README's debugging section and your interview stories, so write them while the details are
+Log every real bug here: what you saw, how you found it and what fixed it. These entries are
+your interview stories (they stay here, not in the README), so write them while the details are
 fresh.
 
 ## Template
