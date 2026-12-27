@@ -65,7 +65,12 @@ writing drivers from hardware specifications, plus boot code, exceptions and int
 - [x] Smoke test (Dec 2026): Kavin wrote `start.S`, `linker.ld`, `main.c` and the `Makefile`.
       `make run` prints over the UART; `make debug` + `make gdb` stops at `main`. Works at `-O0`
       and `-O2`.
-- [ ] **Next: Stage 1, the UART driver.** See `docs/PLAN.md`.
+- [x] Stage 1, the UART driver (Dec 2026): polled PL011 driver (`src/uart.c`) checking UARTFR
+      before each read and write; console layer (`src/console.c`) with CR/LF handling and a line
+      editor (Backspace, bounded buffer); `.bss` clearing in `start.S`; `main` is a prompt that
+      echoes each line. Test suite (`tests/`, `docs/TESTING.md`) runs at every commit via a
+      pre-commit hook. QEMU only, not tested on real hardware.
+- [ ] **Next: write up Stage 1 in the README, then Stage 2.** See `docs/PLAN.md`.
 - [ ] Stage 2: exceptions, the GIC, the timer and an interrupt-driven UART.
 - [ ] Stage 3 (stretch goal): virtio-rng driver.
 - [ ] Deliverables: CI self-tests, README write-up, CV bullets.

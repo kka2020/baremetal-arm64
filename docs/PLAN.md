@@ -48,6 +48,19 @@ each write and can also read input.
 **Key idea:** the smoke test writes characters without checking whether the UART is ready. QEMU
 forgives that, but real hardware doesn't. Wait on the "transmit FIFO full" flag.
 
+**Status:** done (Dec 2026), on QEMU only.
+- `src/uart.c`: polled PL011 driver; waits on UARTFR.TXFF before each write and UARTFR.RXFE
+  before each read.
+- `src/console.c`: CR, LF and CRLF read as one line end; `\n` written as `\r\n`; a line editor
+  with Backspace, ignored control characters and a buffer that can't overflow.
+- `src/start.S`: clears `.bss` before `main`.
+- `src/main.c`: prompts, reads a line, echoes it back.
+- Tested at every commit at `-O0` and `-O2`: host unit tests, image checks, GDB tests of the
+  `.bss` loop, and end-to-end serial tests (`docs/TESTING.md`).
+- Known limitation: polling with the FIFO disabled would drop input arriving faster than it is
+  read on real hardware (QEMU holds input back instead). Stage 2's interrupt-driven UART
+  addresses this.
+
 ## Stage 2: Exceptions, interrupts and the timer
 
 **Code:**
