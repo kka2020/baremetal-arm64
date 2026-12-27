@@ -40,7 +40,10 @@ def decode(field: str) -> bytes:
 
 
 def load_cases(path):
-    """Cases file: '#' comments, 'banner = ...', and 'name | input | expected' lines."""
+    """Cases file: '#' comments, 'banner = ...', and 'name | input | expected' lines.
+
+    Fields are stripped, so write a leading or trailing space as \\x20. In the expected field,
+    {banner} stands for the banner (e.g. the prompt printed again after each line)."""
     banner, cases = None, []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -51,7 +54,7 @@ def load_cases(path):
                 banner = decode(line.split("=", 1)[1].strip())
                 continue
             name, inp, exp = (p.strip() for p in line.split("|"))
-            cases.append((name, decode(inp), decode(exp)))
+            cases.append((name, decode(inp), decode(exp).replace(b"{banner}", banner)))
     return banner, cases
 
 
@@ -99,9 +102,13 @@ def main() -> None:
     r = Report(f"e2e {label}")
     banner, cases = load_cases(cases_path)
 
-    # Burst: many bytes at once, no line endings. Every byte must come back, in order.
-    burst = bytes(b"abcdefghijklmnopqrstuvwxyz0123456789"[i % 36] for i in range(2000))
-    cases.append(("2000-byte burst echoed without loss", burst, burst))
+    # Burst: 200 short lines typed in one go (about 2 KB). Each must come back as
+    # "<line>\r\n" (the editor's echo), "<line>\r\n" (main's reply) and the prompt again,
+    # with no byte lost or reordered. Here the banner is main's prompt.
+    lines = [f"line {i:03d}".encode() for i in range(200)]
+    burst_in = b"".join(l + b"\r" for l in lines)
+    burst_out = b"".join(l + b"\r\n" + l + b"\r\n" + banner for l in lines)
+    cases.append(("200-line burst echoed without loss", burst_in, burst_out))
 
     no_banner = False
     for name, inp, exp in cases:

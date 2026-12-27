@@ -1,14 +1,18 @@
-#include <stdint.h>
 #include <stdbool.h>
-
 #include "console.h"
+
+#define BUFFER_SIZE 50
 
 int main(void) {
     console_init();
 
-    console_write_string("Echo test:\n");
     while (true) {
-        char ch = console_read_char();
-        console_write_char(ch);
+        console_write_string("Enter your line: ");
+
+        char line_buf[BUFFER_SIZE];
+        console_read_line(line_buf, sizeof(line_buf));
+
+        console_write_string(line_buf);
+        console_write_char('\n');
     }
 }

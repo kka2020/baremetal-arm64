@@ -1,24 +1,27 @@
-# End-to-end console cases: what is typed into the UART, and the exact bytes echoed back.
+# End-to-end console cases: what is typed into the UART, and the exact bytes that come back.
 #
-# Format:  name | typed | expected echo
-# Escapes: \r (CR, what Enter sends in a raw terminal), \n (LF), \x7f (Backspace/DEL), \\ (a \).
-# '|' and '~' can't appear in a field ('~' is the runner's end-of-echo sentinel).
+# Format:  name | typed | expected output
+# Escapes: \r (CR, what Enter sends in a raw terminal), \n (LF), \x7f (Backspace/DEL), \\ (a \),
+#          \x20 (a space at the start or end of a field, since fields are stripped).
+# {banner} in the expected output stands for the banner line below.
+# '|' and '~' can't appear in a field ('~' is the runner's end-of-output sentinel).
 #
-# Each case boots a fresh kernel. The banner is what the kernel prints before reading input.
+# Each case boots a fresh kernel. The banner is what the kernel prints before reading input:
+# here, main's prompt. After each line, main echoes it back and prints the prompt again.
+#
+# The byte-level rules (CR/LF handling, Backspace, control characters, a full buffer) are
+# tested in detail by the host unit tests (tests/unit/test_console.c). These cases only check
+# that they work end to end, through the real PL011 driver, at -O0 and -O2.
 
-banner = Echo test:\r\n
+banner = Enter your line:\x20
 
-# Input normalising: CR, LF and CRLF each count as one line end ...
-CR alone                    | \r          | \r\n
-CRLF is one line end        | \r\n        | \r\n
-LF alone                    | \n          | \r\n
-two CRs are two line ends   | \r\r        | \r\n\r\n
-two CRLFs                   | \r\n\r\n    | \r\n\r\n
-LF then CR is two line ends | \n\r        | \r\n\r\n
-# ... and only the LF straight after a CR is dropped (the 2026-12-02 lost-newline bug).
-CRLF then LF                | \r\n\n      | \r\n\r\n
-CRLF then two LFs           | \r\n\n\n    | \r\n\r\n\r\n
-text around CRLF            | ab\r\ncd    | ab\r\ncd
-# Bytes with no special meaning pass straight through.
-NUL byte passes through     | a\x00b      | a\x00b
-high byte passes through    | a\xffb      | a\xffb
+a line is echoed back          | hello\r            | hello\r\nhello\r\n{banner}
+an empty line                  | \r                 | \r\n\r\n{banner}
+two lines                      | one\rtwo\r         | one\r\none\r\n{banner}two\r\ntwo\r\n{banner}
+CRLF is one Enter              | hi\r\n             | hi\r\nhi\r\n{banner}
+LF is an Enter                 | hi\n               | hi\r\nhi\r\n{banner}
+Backspace (DEL) edits the line | abx\x7fc\r         | abx\b \bc\r\nabc\r\n{banner}
+Backspace (BS) edits the line  | abx\x08c\r         | abx\b \bc\r\nabc\r\n{banner}
+control characters ignored     | a\tb\x1bc\r        | abc\r\nabc\r\n{banner}
+# main's buffer is 50 bytes, so a line holds 49 characters; the rest are ignored (not echoed).
+long line is cut at 49 chars   | 0123456789012345678901234567890123456789012345678901234567890123456789\r | 0123456789012345678901234567890123456789012345678\r\n0123456789012345678901234567890123456789012345678\r\n{banner}
