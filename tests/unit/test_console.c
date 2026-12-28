@@ -11,6 +11,7 @@
  * *next* read, which would block on real hardware.
  */
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -81,6 +82,15 @@ static void write_plain(void)       { console_write_char('a');  check_written(BY
 static void write_string(void)      { console_write_string("a\nb\n"); check_written(BYTES("a\r\nb\r\n")); }
 static void write_empty_string(void){ console_write_string("");      check_written(BYTES("")); }
 static void write_high_byte(void)   { console_write_char('\xff'); check_written(BYTES("\xff")); }
+
+/* Hex is always "0x" plus 16 lower-case digits, most significant first. */
+static void write_hex_zero(void)     { console_write_hex(0); check_written(BYTES("0x0000000000000000")); }
+static void write_hex_all_ones(void) { console_write_hex(UINT64_MAX); check_written(BYTES("0xffffffffffffffff")); }
+/* Every digit once, so a wrong digit, order or 9/a boundary shows up. */
+static void write_hex_every_digit(void) {
+    console_write_hex(0x0123456789abcdef);
+    check_written(BYTES("0x0123456789abcdef"));
+}
 
 /* Writing never reads input. */
 static void write_reads_nothing(void) {
@@ -181,7 +191,8 @@ static const struct check_test tests[] = {
     T(read_crlf_lf), T(read_crlf_lf_lf), T(read_text_crlf), T(read_cr_text_lf),
     T(read_nul), T(read_high_bytes), T(init_resets_cr_state),
     T(write_lf), T(write_cr), T(write_plain), T(write_string), T(write_empty_string),
-    T(write_high_byte), T(write_reads_nothing),
+    T(write_high_byte), T(write_hex_zero), T(write_hex_all_ones), T(write_hex_every_digit),
+    T(write_reads_nothing),
     T(line_basic), T(line_ends_with_lf), T(line_crlf_is_one_enter), T(line_empty),
     T(backspace_del), T(backspace_bs), T(backspace_on_empty_line), T(backspace_past_start),
     T(control_chars_ignored), T(arrow_key_leaves_text), T(high_bytes_stored),

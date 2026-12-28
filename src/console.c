@@ -9,6 +9,7 @@ static char last_chr = '\0';
 
 static bool is_ignored(char);
 static bool is_backspace(char);
+static char hex_digit_to_char(uint8_t hex);
 
 void console_init(void) {
     last_chr = '\0';
@@ -25,6 +26,26 @@ void console_write_char(char ch) {
 void console_write_string(const char* s) {
     while (*s != '\0') {
         console_write_char(*(s++));
+    }
+}
+
+void console_write_hex(uint64_t x) {
+    console_write_string("0x");
+
+    for (int i = 15; i >= 0; i--) {
+        // Extract current nibble
+        uint8_t nibble = (x >> (i * 4)) & 0xf;
+        // Convert to char and print
+        char hex_ch = hex_digit_to_char(nibble);
+        console_write_char(hex_ch);
+    }
+}
+
+static char hex_digit_to_char(uint8_t hex) {
+    if (hex <= 9) {
+        return (char) hex + '0';
+    } else {
+        return (char) (hex - 10) + 'a';
     }
 }
 

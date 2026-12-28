@@ -10,7 +10,7 @@ QEMU_FLAGS = -machine virt -cpu cortex-a72 -nographic
 DEBUG_FLAGS = -s -S
 GDB = gdb-multiarch
 
-NAMES = start.o main.o uart.o console.o vector.o
+NAMES = start.o main.o uart.o console.o vector.o exceptions.o
 OBJS = $(addprefix $(OUT)/,$(NAMES))
 SCRIPT = $(SRC)/linker.ld
 

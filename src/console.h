@@ -2,10 +2,12 @@
 #define CONSOLE_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 void console_init(void);
 void console_write_char(char ch);
 void console_write_string(const char* s);
+void console_write_hex(uint64_t x);
 char console_read_char(void);
 
 // Read one line from the console into buf, with simple line editing.

@@ -10,6 +10,10 @@
  * the compiler keeps them.
  */
 
+/* vector.S calls this on an unexpected exception. The real one (src/exceptions.c) prints through
+ * the console, which these kernels leave out. This one just returns, and vector.S then sleeps. */
+void handle_unexpected_exception(void) {}
+
 #if defined(FIXTURE_ODD)
 char a, b, c;
 int main(void) { return a + b + c; }

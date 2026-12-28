@@ -40,8 +40,13 @@ vector_table:
     .balign 128
 
 unexpected_exception:
+    mrs x0, ESR_EL1
+    mrs x1, ELR_EL1
+    mrs x2, FAR_EL1
+    bl handle_unexpected_exception
+_crash_halt:
     wfe
-    b unexpected_exception
+    b _crash_halt
 
 irq_handler:
     b unexpected_exception
