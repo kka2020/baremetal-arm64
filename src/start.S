@@ -16,6 +16,11 @@ _start:
     // Core is boot core only if all AFF levels are 0
     cbnz x0, _sleep
 
+    // Set up vector table
+    ldr x0, =vector_table
+    msr VBAR_EL1, x0
+    isb // Ensure following instructions see this effect
+
     // Can't directly ldr into sp (treats 31 as xzr
     // instead of sp)
     ldr x0, =stack_top

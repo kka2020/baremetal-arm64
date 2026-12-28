@@ -26,8 +26,8 @@ from report import Report  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..")
 CC = "aarch64-linux-gnu-gcc"
-# The project's essential compile and link flags (Makefile). Only start.S and linker.ld come
-# from the project here; main is a fixture.
+# The project's essential compile and link flags (Makefile). Only start.S, vector.S (start.S
+# needs its vector_table) and linker.ld come from the project here; main is a fixture.
 CFLAGS = ["-ffreestanding", "-mgeneral-regs-only", "-g",
           "-fno-asynchronous-unwind-tables", "-fno-unwind-tables"]
 LDFLAGS = ["-nostdlib", "-no-pie", "-Wl,--build-id=none", "-Wl,--no-warn-rwx-segments"]
@@ -45,7 +45,8 @@ def build(fixture: str, opt: str, out_dir: str) -> str:
     elf = os.path.join(out_dir, f"bss_{fixture.lower()}.elf")
     subprocess.run([CC, *CFLAGS, f"-{opt}", f"-DFIXTURE_{fixture}", *LDFLAGS,
                     "-T", os.path.join(ROOT, "src", "linker.ld"),
-                    os.path.join(ROOT, "src", "start.S"), os.path.join(HERE, "bss_fixtures.c"),
+                    os.path.join(ROOT, "src", "start.S"), os.path.join(ROOT, "src", "vector.S"),
+                    os.path.join(HERE, "bss_fixtures.c"),
                     "-o", elf], check=True)
     return elf
 

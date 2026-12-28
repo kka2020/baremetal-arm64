@@ -1,6 +1,6 @@
 /*
- * Fixture "main" files for the .bss clearing tests. Each kernel is src/start.S + src/linker.ld from
- * the repo root, plus this file compiled with one of the FIXTURE_* macros:
+ * Fixture "main" files for the .bss clearing tests. Each kernel is src/start.S + src/vector.S +
+ * src/linker.ld from the repo root, plus this file compiled with one of the FIXTURE_* macros:
  *
  *   FIXTURE_EMPTY: no zero-initialised globals, so .bss is empty (bss_start == bss_end).
  *   FIXTURE_ODD:   3 bytes of .bss, so the size isn't a multiple of the 8-byte store.
